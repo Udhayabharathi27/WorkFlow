@@ -1,21 +1,34 @@
 import { useState } from "react";
-import { useLocation } from "wouter";
+import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { FileText } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Login() {
-  const [, setLocation] = useLocation();
+  const { login } = useAuth();
+  const { toast } = useToast();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    console.log("Login submitted:", { username, password });
-    // TODO: Implement actual authentication
-    setLocation("/dashboard");
+    setIsLoading(true);
+    
+    try {
+      await login(username, password);
+    } catch (error) {
+      toast({
+        title: "Login Failed",
+        description: error instanceof Error ? error.message : "Invalid credentials",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -66,14 +79,17 @@ export default function Login() {
                 className="h-11"
               />
             </div>
-            <Button type="submit" className="w-full h-11 font-semibold" data-testid="button-login">
-              Sign In
+            <Button 
+              type="submit" 
+              className="w-full h-11 font-semibold" 
+              data-testid="button-login"
+              disabled={isLoading}
+            >
+              {isLoading ? "Signing in..." : "Sign In"}
             </Button>
           </form>
-          <div className="mt-6 text-center text-sm">
-            <a href="/register" className="text-primary hover:underline font-medium" data-testid="link-register">
-              Don't have an account? Register
-            </a>
+          <div className="mt-6 pt-6 border-t text-center text-sm text-muted-foreground">
+            <p>Demo credentials: username: <strong>demo</strong> / password: <strong>demo123</strong></p>
           </div>
         </CardContent>
       </Card>

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import {
   Clipboard,
   Pencil,
@@ -7,6 +8,7 @@ import {
   FileText,
   Plus,
   Search,
+  LogOut,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,87 +22,80 @@ import {
 import StageCard from "@/components/StageCard";
 import JobsTable from "@/components/JobsTable";
 import CreateJobDialog from "@/components/CreateJobDialog";
+import { useAuth } from "@/lib/auth";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import type { Job, User } from "@shared/schema";
 
 export default function Dashboard() {
   const [, setLocation] = useLocation();
+  const { user, logout } = useAuth();
+  const { toast } = useToast();
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [stageFilter, setStageFilter] = useState("all");
 
-  //todo: remove mock functionality
-  const mockUsers = [
-    { id: "1", username: "jdoe", name: "John Doe", role: "transcriber", password: "" },
-    { id: "2", username: "asmith", name: "Alice Smith", role: "editor", password: "" },
-    { id: "3", username: "bwilson", name: "Bob Wilson", role: "qc", password: "" },
-  ];
+  // Fetch jobs with search and filter
+  const { data: jobs = [], isLoading } = useQuery<(Job & { assignee?: User })[]>({
+    queryKey: ["/api/jobs", { search: searchQuery, stage: stageFilter }],
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      if (searchQuery) params.append("search", searchQuery);
+      if (stageFilter !== "all") params.append("stage", stageFilter);
+      
+      const url = `/api/jobs${params.toString() ? `?${params.toString()}` : ""}`;
+      const response = await fetch(url, {
+        credentials: "include",
+      });
+      
+      if (!response.ok) throw new Error("Failed to fetch jobs");
+      return response.json();
+    },
+  });
 
-  //todo: remove mock functionality
-  const mockJobs = [
-    {
-      id: "1",
-      jobNumber: "TRN-2024-001",
-      clientName: "Smith & Associates",
-      description: "Deposition transcript for case #45231",
-      stage: "assignment",
-      assigneeId: "1",
-      deadline: new Date("2024-12-15"),
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      assignee: mockUsers[0],
+  // Fetch users for assignee dropdown
+  const { data: users = [] } = useQuery<User[]>({
+    queryKey: ["/api/users"],
+  });
+
+  // Delete job mutation
+  const deleteJobMutation = useMutation({
+    mutationFn: async (jobId: string) => {
+      await apiRequest("DELETE", `/api/jobs/${jobId}`);
     },
-    {
-      id: "2",
-      jobNumber: "TRN-2024-002",
-      clientName: "Johnson Legal Group",
-      description: "Court hearing transcript - family law case",
-      stage: "editing",
-      assigneeId: "2",
-      deadline: new Date("2024-12-18"),
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      assignee: mockUsers[1],
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/jobs"] });
+      toast({
+        title: "Success",
+        description: "Job deleted successfully",
+      });
     },
-    {
-      id: "3",
-      jobNumber: "TRN-2024-003",
-      clientName: "Williams & Partners",
-      description: "Arbitration proceedings transcript",
-      stage: "qc",
-      assigneeId: "3",
-      deadline: new Date("2024-12-20"),
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      assignee: mockUsers[2],
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to delete job",
+        variant: "destructive",
+      });
     },
-    {
-      id: "4",
-      jobNumber: "TRN-2024-004",
-      clientName: "Davis Law Firm",
-      description: "Mediation session transcript",
-      stage: "proofreading",
-      assigneeId: "1",
-      deadline: new Date("2024-12-22"),
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      assignee: mockUsers[0],
-    },
-  ];
+  });
 
   const stageCounts = {
-    assignment: mockJobs.filter((j) => j.stage === "assignment").length,
-    editing: mockJobs.filter((j) => j.stage === "editing").length,
-    qc: mockJobs.filter((j) => j.stage === "qc").length,
-    proofreading: mockJobs.filter((j) => j.stage === "proofreading").length,
+    assignment: jobs.filter((j) => j.stage === "assignment").length,
+    editing: jobs.filter((j) => j.stage === "editing").length,
+    qc: jobs.filter((j) => j.stage === "qc").length,
+    proofreading: jobs.filter((j) => j.stage === "proofreading").length,
   };
 
-  const filteredJobs = mockJobs.filter((job) => {
-    const matchesSearch =
-      job.jobNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      job.clientName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      job.description.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesStage = stageFilter === "all" || job.stage === stageFilter;
-    return matchesSearch && matchesStage;
-  });
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-50 via-white to-blue-50 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950">
+        <div className="text-center">
+          <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="text-muted-foreground font-medium">Loading dashboard...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-blue-50 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950">
@@ -111,20 +106,26 @@ export default function Dashboard() {
               Dashboard
             </h1>
             <p className="text-sm text-muted-foreground mt-1.5 font-medium">
-              Track and manage your transcription workflow
+              Welcome back, {user?.name}! Track and manage your transcription workflow
             </p>
           </div>
-          <Button onClick={() => setCreateDialogOpen(true)} data-testid="button-create-job" className="font-semibold shadow-lg">
-            <Plus className="w-5 h-5 mr-2" />
-            Create Job
-          </Button>
+          <div className="flex items-center gap-3">
+            <Button onClick={() => setCreateDialogOpen(true)} data-testid="button-create-job" className="font-semibold shadow-lg">
+              <Plus className="w-5 h-5 mr-2" />
+              Create Job
+            </Button>
+            <Button onClick={logout} variant="outline" data-testid="button-logout">
+              <LogOut className="w-4 h-4 mr-2" />
+              Logout
+            </Button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           <StageCard
             title="Assignment"
             count={stageCounts.assignment}
-            total={mockJobs.length}
+            total={jobs.length}
             icon={Clipboard}
             color="border-blue-500"
             bgGradient="bg-gradient-to-br from-blue-500 to-blue-600"
@@ -132,7 +133,7 @@ export default function Dashboard() {
           <StageCard
             title="Editing"
             count={stageCounts.editing}
-            total={mockJobs.length}
+            total={jobs.length}
             icon={Pencil}
             color="border-amber-500"
             bgGradient="bg-gradient-to-br from-amber-500 to-amber-600"
@@ -140,7 +141,7 @@ export default function Dashboard() {
           <StageCard
             title="QC Review"
             count={stageCounts.qc}
-            total={mockJobs.length}
+            total={jobs.length}
             icon={CheckCircle}
             color="border-purple-500"
             bgGradient="bg-gradient-to-br from-purple-500 to-purple-600"
@@ -148,7 +149,7 @@ export default function Dashboard() {
           <StageCard
             title="Final Proofreading"
             count={stageCounts.proofreading}
-            total={mockJobs.length}
+            total={jobs.length}
             icon={FileText}
             color="border-green-500"
             bgGradient="bg-gradient-to-br from-green-500 to-green-600"
@@ -185,10 +186,14 @@ export default function Dashboard() {
           </div>
 
           <JobsTable
-            jobs={filteredJobs}
+            jobs={jobs}
             onView={(id) => setLocation(`/jobs/${id}`)}
-            onEdit={(id) => console.log("Edit job:", id)}
-            onDelete={(id) => console.log("Delete job:", id)}
+            onEdit={(id) => setLocation(`/jobs/${id}`)}
+            onDelete={(id) => {
+              if (confirm("Are you sure you want to delete this job?")) {
+                deleteJobMutation.mutate(id);
+              }
+            }}
           />
         </div>
       </div>
@@ -196,10 +201,23 @@ export default function Dashboard() {
       <CreateJobDialog
         open={createDialogOpen}
         onOpenChange={setCreateDialogOpen}
-        users={mockUsers}
-        onSubmit={(data) => {
-          console.log("New job:", data);
-          setCreateDialogOpen(false);
+        users={users}
+        onSubmit={async (data) => {
+          try {
+            await apiRequest("POST", "/api/jobs", data);
+            queryClient.invalidateQueries({ queryKey: ["/api/jobs"] });
+            setCreateDialogOpen(false);
+            toast({
+              title: "Success",
+              description: "Job created successfully",
+            });
+          } catch (error) {
+            toast({
+              title: "Error",
+              description: "Failed to create job",
+              variant: "destructive",
+            });
+          }
         }}
       />
     </div>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -25,10 +25,12 @@ interface CreateJobDialogProps {
   onOpenChange: (open: boolean) => void;
   users: User[];
   onSubmit: (data: {
+    jobNumber: string;
     clientName: string;
     description: string;
     assigneeId: string;
     deadline: string;
+    stage: string;
   }) => void;
 }
 
@@ -39,16 +41,37 @@ export default function CreateJobDialog({
   onSubmit,
 }: CreateJobDialogProps) {
   const [formData, setFormData] = useState({
+    jobNumber: "",
     clientName: "",
     description: "",
     assigneeId: "",
     deadline: "",
+    stage: "assignment",
   });
+
+  // Auto-generate job number when dialog opens
+  useEffect(() => {
+    if (open) {
+      const year = new Date().getFullYear();
+      const randomNum = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
+      setFormData(prev => ({
+        ...prev,
+        jobNumber: `TRN-${year}-${randomNum}`,
+      }));
+    }
+  }, [open]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     onSubmit(formData);
-    setFormData({ clientName: "", description: "", assigneeId: "", deadline: "" });
+    setFormData({ 
+      jobNumber: "", 
+      clientName: "", 
+      description: "", 
+      assigneeId: "", 
+      deadline: "",
+      stage: "assignment"
+    });
   };
 
   return (
@@ -62,6 +85,17 @@ export default function CreateJobDialog({
         </DialogHeader>
         <form onSubmit={handleSubmit}>
           <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="jobNumber">Job Number</Label>
+              <Input
+                id="jobNumber"
+                placeholder="TRN-2024-0001"
+                value={formData.jobNumber}
+                onChange={(e) => setFormData({ ...formData, jobNumber: e.target.value })}
+                required
+                data-testid="input-job-number"
+              />
+            </div>
             <div className="space-y-2">
               <Label htmlFor="clientName">Client Name</Label>
               <Input
@@ -97,10 +131,32 @@ export default function CreateJobDialog({
                 </SelectTrigger>
                 <SelectContent>
                   {users.map((user) => (
-                    <SelectItem key={user.id} value={user.id}>
+                    <SelectItem 
+                      key={user.id} 
+                      value={user.id}
+                      data-testid={`select-option-${user.id}`}
+                    >
                       {user.name}
                     </SelectItem>
                   ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="stage">Initial Stage</Label>
+              <Select
+                value={formData.stage}
+                onValueChange={(value) => setFormData({ ...formData, stage: value })}
+                required
+              >
+                <SelectTrigger id="stage" data-testid="select-stage">
+                  <SelectValue placeholder="Select initial stage" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="assignment" data-testid="select-option-assignment">Assignment</SelectItem>
+                  <SelectItem value="editing" data-testid="select-option-editing">Editing</SelectItem>
+                  <SelectItem value="qc" data-testid="select-option-qc">QC Review</SelectItem>
+                  <SelectItem value="proofreading" data-testid="select-option-proofreading">Final Proofreading</SelectItem>
                 </SelectContent>
               </Select>
             </div>
