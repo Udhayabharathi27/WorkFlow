@@ -103,76 +103,85 @@ export default function Dashboard() {
   });
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="max-w-7xl mx-auto p-6 space-y-8">
-        <div className="flex items-center justify-between">
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-blue-50 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950">
+      <div className="max-w-7xl mx-auto p-8 space-y-8">
+        <div className="flex items-center justify-between flex-wrap gap-4">
           <div>
-            <h1 className="text-2xl font-semibold">Dashboard</h1>
-            <p className="text-sm text-muted-foreground mt-1">
+            <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
+              Dashboard
+            </h1>
+            <p className="text-sm text-muted-foreground mt-1.5 font-medium">
               Track and manage your transcription workflow
             </p>
           </div>
-          <Button onClick={() => setCreateDialogOpen(true)} data-testid="button-create-job">
+          <Button onClick={() => setCreateDialogOpen(true)} data-testid="button-create-job" className="font-semibold shadow-lg">
             <Plus className="w-5 h-5 mr-2" />
             Create Job
           </Button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           <StageCard
             title="Assignment"
             count={stageCounts.assignment}
             total={mockJobs.length}
             icon={Clipboard}
-            color="text-blue-600 dark:text-blue-400"
+            color="border-blue-500"
+            bgGradient="bg-gradient-to-br from-blue-500 to-blue-600"
           />
           <StageCard
             title="Editing"
             count={stageCounts.editing}
             total={mockJobs.length}
             icon={Pencil}
-            color="text-amber-600 dark:text-amber-400"
+            color="border-amber-500"
+            bgGradient="bg-gradient-to-br from-amber-500 to-amber-600"
           />
           <StageCard
             title="QC Review"
             count={stageCounts.qc}
             total={mockJobs.length}
             icon={CheckCircle}
-            color="text-purple-600 dark:text-purple-400"
+            color="border-purple-500"
+            bgGradient="bg-gradient-to-br from-purple-500 to-purple-600"
           />
           <StageCard
             title="Final Proofreading"
             count={stageCounts.proofreading}
             total={mockJobs.length}
             icon={FileText}
-            color="text-green-600 dark:text-green-400"
+            color="border-green-500"
+            bgGradient="bg-gradient-to-br from-green-500 to-green-600"
           />
         </div>
 
-        <div className="space-y-4">
-          <div className="flex flex-col md:flex-row gap-3">
-            <div className="relative flex-1 md:max-w-md">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-              <Input
-                placeholder="Search jobs..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10"
-                data-testid="input-search"
-              />
+        <div className="bg-white dark:bg-gray-900 rounded-lg shadow-xl p-6 border border-gray-200 dark:border-gray-800">
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-xl font-bold">Active Jobs</h2>
+            <div className="flex items-center gap-3 flex-wrap">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                <Input
+                  placeholder="Search jobs..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-10 w-64"
+                  data-testid="input-search"
+                />
+              </div>
+              <Select value={stageFilter} onValueChange={setStageFilter}>
+                <SelectTrigger className="w-48" data-testid="select-stage-filter">
+                  <SelectValue placeholder="Filter by stage" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Stages</SelectItem>
+                  <SelectItem value="assignment">Assignment</SelectItem>
+                  <SelectItem value="editing">Editing</SelectItem>
+                  <SelectItem value="qc">QC Review</SelectItem>
+                  <SelectItem value="proofreading">Final Proofreading</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
-            <Select value={stageFilter} onValueChange={setStageFilter}>
-              <SelectTrigger className="w-full md:w-48" data-testid="select-stage-filter">
-                <SelectValue placeholder="Filter by stage" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Stages</SelectItem>
-                <SelectItem value="assignment">Assignment</SelectItem>
-                <SelectItem value="editing">Editing</SelectItem>
-                <SelectItem value="qc">QC Review</SelectItem>
-                <SelectItem value="proofreading">Final Proofreading</SelectItem>
-              </SelectContent>
-            </Select>
           </div>
 
           <JobsTable

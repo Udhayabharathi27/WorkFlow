@@ -9,7 +9,8 @@ export default function StageCardExample() {
         count={8}
         total={24}
         icon={Clipboard}
-        color="text-blue-600 dark:text-blue-400"
+        color="border-blue-500"
+        bgGradient="bg-gradient-to-br from-blue-500 to-blue-600"
       />
     </div>
   );
