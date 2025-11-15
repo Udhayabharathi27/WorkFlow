@@ -8,6 +8,7 @@ import NotFound from "@/pages/not-found";
 import Login from "@/pages/login";
 import Dashboard from "@/pages/dashboard";
 import JobDetail from "@/pages/job-detail";
+import Timesheet from "@/pages/timesheet";
 
 function ProtectedRoute({ component: Component }: { component: () => JSX.Element }) {
   const { user, isLoading } = useAuth();
@@ -38,6 +39,9 @@ function Router() {
       <Route path="/login" component={Login} />
       <Route path="/dashboard">
         {() => <ProtectedRoute component={Dashboard} />}
+      </Route>
+      <Route path="/timesheet">
+        {() => <ProtectedRoute component={Timesheet} />}
       </Route>
       <Route path="/jobs/:id">
         {() => <ProtectedRoute component={JobDetail} />}

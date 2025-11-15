@@ -9,6 +9,7 @@ import {
   Plus,
   Search,
   LogOut,
+  Clock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -110,6 +111,10 @@ export default function Dashboard() {
             </p>
           </div>
           <div className="flex items-center gap-3">
+            <Button onClick={() => setLocation("/timesheet")} variant="outline" data-testid="button-timesheet">
+              <Clock className="w-4 h-4 mr-2" />
+              Timesheet
+            </Button>
             <Button onClick={() => setCreateDialogOpen(true)} data-testid="button-create-job" className="font-semibold shadow-lg">
               <Plus className="w-5 h-5 mr-2" />
               Create Job

@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import WorkflowStepper from "@/components/WorkflowStepper";
 import RemarksList from "@/components/RemarksList";
 import StageBadge from "@/components/StageBadge";
+import TimeTracker from "@/components/TimeTracker";
 import { format } from "date-fns";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -276,6 +277,8 @@ export default function JobDetail() {
             </CardContent>
           </Card>
         </div>
+
+        <TimeTracker jobId={job.id} jobNumber={job.jobNumber} />
 
         <Card className="shadow-xl">
           <CardHeader className="bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-850">
