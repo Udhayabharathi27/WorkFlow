@@ -1,6 +1,6 @@
 import { db } from "../db/index";
-import { users, jobs, remarks, type User, type InsertUser, type Job, type InsertJob, type Remark, type InsertRemark } from "@shared/schema";
-import { eq, desc, and, or, ilike, sql } from "drizzle-orm";
+import { users, jobs, remarks, timeEntries, type User, type InsertUser, type Job, type InsertJob, type Remark, type InsertRemark, type TimeEntry, type InsertTimeEntry } from "@shared/schema";
+import { eq, desc, and, or, ilike, sql, isNull } from "drizzle-orm";
 
 export interface IStorage {
   // User methods
@@ -13,7 +13,7 @@ export interface IStorage {
   getJob(id: string): Promise<Job | undefined>;
   getJobWithDetails(id: string): Promise<any>;
   getAllJobs(): Promise<Job[]>;
-  searchJobs(query?: string, stage?: string): Promise<any[]>;
+  searchJobs(query?: string, stage?: string, userId?: string): Promise<any[]>;
   createJob(job: InsertJob): Promise<Job>;
   updateJob(id: string, job: Partial<InsertJob>): Promise<Job | undefined>;
   deleteJob(id: string): Promise<boolean>;
@@ -21,6 +21,15 @@ export interface IStorage {
   // Remark methods
   getRemarksByJobId(jobId: string): Promise<any[]>;
   createRemark(remark: InsertRemark): Promise<Remark>;
+  
+  // Time Entry methods
+  getTimeEntryById(id: string): Promise<TimeEntry | undefined>;
+  getTimeEntriesByUser(userId: string, jobId?: string): Promise<any[]>;
+  getTimeEntriesByJob(jobId: string): Promise<any[]>;
+  getActiveTimeEntry(userId: string): Promise<any | undefined>;
+  startTimeEntry(userId: string, jobId: string): Promise<TimeEntry>;
+  stopTimeEntry(entryId: string, notes?: string): Promise<TimeEntry | undefined>;
+  createTimeEntry(entry: InsertTimeEntry): Promise<TimeEntry>;
 }
 
 export class DbStorage implements IStorage {
@@ -81,7 +90,7 @@ export class DbStorage implements IStorage {
     return await db.select().from(jobs).orderBy(desc(jobs.createdAt));
   }
 
-  async searchJobs(query?: string, stage?: string): Promise<any[]> {
+  async searchJobs(query?: string, stage?: string, userId?: string): Promise<any[]> {
     let conditions = [];
     
     if (query) {
@@ -96,6 +105,10 @@ export class DbStorage implements IStorage {
     
     if (stage && stage !== 'all') {
       conditions.push(eq(jobs.stage, stage));
+    }
+    
+    if (userId) {
+      conditions.push(eq(jobs.assigneeId, userId));
     }
 
     const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
@@ -171,6 +184,154 @@ export class DbStorage implements IStorage {
 
   async createRemark(insertRemark: InsertRemark): Promise<Remark> {
     const result = await db.insert(remarks).values(insertRemark).returning();
+    return result[0];
+  }
+
+  // Time Entry methods
+  async getTimeEntryById(id: string): Promise<TimeEntry | undefined> {
+    const result = await db
+      .select()
+      .from(timeEntries)
+      .where(eq(timeEntries.id, id))
+      .limit(1);
+    
+    return result[0];
+  }
+
+  async getTimeEntriesByUser(userId: string, jobId?: string): Promise<any[]> {
+    let conditions = [eq(timeEntries.userId, userId)];
+    
+    if (jobId) {
+      conditions.push(eq(timeEntries.jobId, jobId));
+    }
+
+    const result = await db
+      .select({
+        id: timeEntries.id,
+        jobId: timeEntries.jobId,
+        userId: timeEntries.userId,
+        startTime: timeEntries.startTime,
+        endTime: timeEntries.endTime,
+        duration: timeEntries.duration,
+        notes: timeEntries.notes,
+        createdAt: timeEntries.createdAt,
+        job: {
+          id: jobs.id,
+          jobNumber: jobs.jobNumber,
+          clientName: jobs.clientName,
+          stage: jobs.stage,
+        },
+        user: {
+          id: users.id,
+          name: users.name,
+          username: users.username,
+        },
+      })
+      .from(timeEntries)
+      .leftJoin(jobs, eq(timeEntries.jobId, jobs.id))
+      .leftJoin(users, eq(timeEntries.userId, users.id))
+      .where(and(...conditions))
+      .orderBy(desc(timeEntries.startTime));
+
+    return result;
+  }
+
+  async getTimeEntriesByJob(jobId: string): Promise<any[]> {
+    const result = await db
+      .select({
+        id: timeEntries.id,
+        jobId: timeEntries.jobId,
+        userId: timeEntries.userId,
+        startTime: timeEntries.startTime,
+        endTime: timeEntries.endTime,
+        duration: timeEntries.duration,
+        notes: timeEntries.notes,
+        createdAt: timeEntries.createdAt,
+        user: {
+          id: users.id,
+          name: users.name,
+          username: users.username,
+        },
+      })
+      .from(timeEntries)
+      .leftJoin(users, eq(timeEntries.userId, users.id))
+      .where(eq(timeEntries.jobId, jobId))
+      .orderBy(desc(timeEntries.startTime));
+
+    return result;
+  }
+
+  async getActiveTimeEntry(userId: string): Promise<any | undefined> {
+    const result = await db
+      .select({
+        id: timeEntries.id,
+        jobId: timeEntries.jobId,
+        userId: timeEntries.userId,
+        startTime: timeEntries.startTime,
+        endTime: timeEntries.endTime,
+        duration: timeEntries.duration,
+        notes: timeEntries.notes,
+        createdAt: timeEntries.createdAt,
+        job: {
+          id: jobs.id,
+          jobNumber: jobs.jobNumber,
+          clientName: jobs.clientName,
+          stage: jobs.stage,
+        },
+      })
+      .from(timeEntries)
+      .leftJoin(jobs, eq(timeEntries.jobId, jobs.id))
+      .where(and(
+        eq(timeEntries.userId, userId),
+        isNull(timeEntries.endTime)
+      ))
+      .limit(1);
+
+    return result[0];
+  }
+
+  async startTimeEntry(userId: string, jobId: string): Promise<TimeEntry> {
+    const result = await db
+      .insert(timeEntries)
+      .values({
+        userId,
+        jobId,
+        startTime: new Date(),
+      })
+      .returning();
+    
+    return result[0];
+  }
+
+  async stopTimeEntry(entryId: string, notes?: string): Promise<TimeEntry | undefined> {
+    const entry = await db
+      .select()
+      .from(timeEntries)
+      .where(eq(timeEntries.id, entryId))
+      .limit(1);
+
+    if (!entry[0] || entry[0].endTime) {
+      return undefined;
+    }
+
+    const endTime = new Date();
+    const duration = Math.floor((endTime.getTime() - entry[0].startTime.getTime()) / 1000 / 60);
+
+    const result = await db
+      .update(timeEntries)
+      .set({
+        endTime,
+        duration,
+        notes: notes || entry[0].notes,
+      })
+      .where(eq(timeEntries.id, entryId))
+      .returning();
+
+    return result[0];
+  }
+
+  async createTimeEntry(insertEntry: InsertTimeEntry): Promise<TimeEntry> {
+    const result = await db.insert(timeEntries).values(insertEntry).returning();
     return result[0];
   }
 }
